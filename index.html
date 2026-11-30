@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="姚斐瑜的交互式个人简历，展示艺术科技与商业学习经历、演艺运营和美育项目实践。">
+  <meta name="theme-color" content="#23232d">
+  <title>姚斐瑜 · 个人简历</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="desk.js"></script>
+</head>
+<body>
+  <div class="computer" id="computer">
+    <div class="monitor">
+      <div class="monitor-recess">
+        <div class="screen">
+          <div class="screen-ui" id="screen-ui">
+            <div class="wallpaper" aria-hidden="true"></div>
+            <main class="desktop" id="desktop" aria-label="个人简历工作台">
+              <nav class="desktop-shortcuts" id="shortcuts" aria-label="桌面快捷方式"></nav>
+              <div class="window-layer" id="windows"></div>
+            </main>
+            <footer class="task-bar">
+              <button class="start" type="button" data-action="search" aria-haspopup="dialog" aria-label="打开栏目菜单"><i class="file-icon desktop-mark" aria-hidden="true"></i><span>开始</span></button>
+              <div class="task-apps" id="task-apps" aria-label="已打开的窗口"></div>
+              <button type="button" class="show-desk" id="show-desk" title="显示桌面" aria-label="显示桌面"><i class="desktop-icon" aria-hidden="true"></i><span>显示桌面</span></button>
+              <div class="clock-box"><span class="clock-dot" aria-hidden="true"></span><time id="clock"></time></div>
+            </footer>
+            <div class="toast" role="status" id="toast" aria-live="polite"></div>
+          </div>
+          <section class="boot-screen" id="boot-screen" aria-label="开机动画" hidden>
+            <div class="boot-signal" aria-hidden="true"></div>
+            <div class="boot-panel">
+              <i class="file-icon desktop-mark" aria-hidden="true"></i>
+              <p class="boot-name">姚斐瑜 · 个人简历</p>
+              <div class="boot-track" aria-hidden="true"><span></span></div>
+              <p class="boot-status" role="status">正在启动…</p>
+            </div>
+            <button class="boot-skip" type="button" id="boot-skip">跳过</button>
+          </section>
+        </div>
+      </div>
+      <div class="monitor-chin">
+        <div class="monitor-vents" aria-hidden="true"></div>
+        <div class="monitor-controls">
+          <button class="hardware-button sound-button" type="button" id="sound-button" aria-label="点击音效" aria-pressed="true" title="关闭点击音效"><i class="speaker-icon" aria-hidden="true"></i></button>
+          <span class="power-light" aria-hidden="true"></span>
+          <button class="hardware-button power-button" type="button" id="power-button" aria-label="重播开机动画" title="重播开机动画"><i class="power-icon" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </div>
+    <div class="monitor-stand" aria-hidden="true"></div>
+  </div>
+
+  <dialog id="search-dialog" aria-label="搜索栏目">
+    <div class="search-head"><i class="search-icon" aria-hidden="true"></i><input id="search-input" type="search" placeholder="搜索栏目或项目" autocomplete="off" aria-label="搜索栏目或项目"><button type="button" id="search-close" aria-label="关闭搜索"><kbd>Esc</kbd></button></div>
+    <div class="search-results" id="search-results"></div>
+    <div class="search-settings">
+      <button type="button" id="mode" aria-pressed="false"><i class="mode-icon" aria-hidden="true"></i><span>阅读模式</span></button>
+      <label class="display-option"><input type="checkbox" id="crt" checked><span>CRT 颗粒</span></label>
+    </div>
+  </dialog>
+  <noscript><div class="noscript">请启用 JavaScript 来打开简历和项目栏目。</div></noscript>
+</body>
+</html>
