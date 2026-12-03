@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10120f">
+<title>声音起舞 · 互动实验室</title>
+<link rel="preconnect" href="https://static.sketchfab.com">
+<link rel="preconnect" href="https://sketchfab.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+<style>
+:root{color-scheme:dark;--ink:#10120f;--panel:#191c18;--line:#343a31;--paper:#edf0e7;--muted:#92988d;--lime:#c8f169;--orange:#ff7858;--mono:"DM Mono",monospace;--display:"Space Grotesk","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 49% 38%,#252a20 0%,var(--ink) 68%);color:var(--paper);font-family:var(--display)}
+button,input{font:inherit}
+.shell{width:min(1440px,100%);min-height:100vh;margin:auto;padding:26px clamp(18px,4vw,64px) 22px;display:flex;flex-direction:column}
+.topbar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:17px;color:var(--muted);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.brand{color:var(--paper);text-decoration:none;letter-spacing:.06em}.brand span{color:var(--lime)}
+.live-label{display:flex;align-items:center;gap:9px}.live-dot{width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 12px #ff785877}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(28px,5vw,76px);align-items:center;padding:clamp(24px,5vh,58px) 0}
+.stage-column{min-width:0;animation:rise .65s ease-out both}
+.eyebrow{font:11px var(--mono);color:var(--lime);letter-spacing:.16em;text-transform:uppercase}
+h1{margin:13px 0 20px;font-size:clamp(37px,6vw,76px);line-height:.96;font-weight:600;letter-spacing:0}
+h1 em{color:var(--lime);font-style:normal}
+.stage{position:relative;overflow:hidden;aspect-ratio:1.58;min-height:300px;border:1px solid #f4f5ef;background:#f4f5ef;isolation:isolate}
+.stage::before,.stage::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.stage::before{inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(transparent,#000 22%,#000 82%,transparent)}
+.stage::after{width:45%;height:1px;left:27.5%;bottom:16%;background:linear-gradient(90deg,transparent,#c8f16999,transparent);box-shadow:0 0 38px 12px #c8f12214}
+.model-frame{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .8s ease}.stage.ready .model-frame{opacity:1}
+.stage-corner{position:absolute;z-index:2;top:16px;left:17px;color:#66705c;font:10px var(--mono);letter-spacing:.1em;pointer-events:none}
+.stage-hint{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);color:#66705c;font:11px var(--mono);letter-spacing:.1em;text-align:center;pointer-events:none;transition:opacity .4s}
+.stage.ready .stage-hint{opacity:0}
+.stage-error{position:absolute;z-index:3;inset:auto 16px 16px;padding:11px 13px;background:#1118;color:#ffd0c5;font-size:12px;line-height:1.5;display:none}
+.stage.failed .stage-error{display:block}
+.stage-note{display:flex;justify-content:space-between;gap:12px;padding-top:12px;color:var(--muted);font:10px var(--mono);letter-spacing:.04em}
+.stage-note a,.credit a{color:var(--paper);text-underline-offset:3px}
+.control-column{border-left:1px solid var(--line);padding-left:clamp(22px,3vw,42px);animation:rise .65s .12s ease-out both}
+.control-title{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.control-copy{margin:9px 0 25px;color:var(--muted);font-size:13px;line-height:1.7}
+.mic-button{display:flex;align-items:center;justify-content:center;gap:11px;width:100%;min-height:52px;border:1px solid var(--lime);background:var(--lime);color:#14170f;font-weight:700;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.mic-button:hover{transform:translateY(-2px);background:#d7fb8a}.mic-button:disabled{opacity:.6;cursor:wait;transform:none}
+.mic-button[aria-pressed="true"]{background:transparent;color:var(--lime)}
+.mic-button svg{width:18px;height:18px}
+.meter-head{display:flex;justify-content:space-between;align-items:center;margin:27px 0 10px;font:10px var(--mono);letter-spacing:.1em;color:var(--muted)}
+.meter-head strong{font-weight:400;color:var(--paper)}
+.meter{height:36px;display:flex;align-items:center;gap:3px}
+.meter i{flex:1;height:6px;background:#343a31;transition:height .08s,background .08s}
+.meter i.on{height:22px;background:var(--lime)}.meter i.hot{background:var(--orange)}
+.sensitivity{margin-top:25px}.sensitivity label{display:flex;justify-content:space-between;align-items:center;font-size:12px}.sensitivity output{color:var(--lime);font:11px var(--mono)}
+input[type=range]{width:100%;height:3px;margin:17px 0 0;accent-color:var(--lime);cursor:pointer}
+.range-ends{display:flex;justify-content:space-between;color:var(--muted);font:9px var(--mono)}
+.status{display:flex;align-items:center;gap:9px;margin-top:25px;padding-top:15px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.status-mark{width:7px;height:7px;border:1px solid var(--muted);border-radius:50%;flex:none}.status.active{color:var(--lime)}.status.active .status-mark{border-color:var(--lime);background:var(--lime);box-shadow:0 0 10px #c8f16988}
+.credit{margin-top:23px;color:#777e71;font-size:10px;line-height:1.7}
+footer{display:flex;justify-content:space-between;gap:16px;padding-top:16px;border-top:1px solid var(--line);color:#777e71;font:10px var(--mono);letter-spacing:.04em}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:28px;padding:36px 0}.stage{aspect-ratio:1.25;min-height:250px}.control-column{border-left:0;border-top:1px solid var(--line);padding:23px 0 0}.control-copy{margin-bottom:18px}.meter-head{margin-top:20px}.sensitivity{margin-top:18px}.credit{margin-top:16px}}
+@media(max-width:480px){.shell{padding:19px 16px 15px}.topbar{font-size:9px}.live-label{gap:6px}h1{font-size:42px}.stage{min-height:230px}.stage-note{font-size:9px}footer{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+html.embedded .shell{min-height:100vh;padding:12px}
+.embedded .topbar,.embedded .eyebrow,.embedded footer{display:none}
+.embedded main{align-items:start;grid-template-columns:minmax(0,1fr) minmax(160px,31%);gap:12px;padding:0}
+.embedded h1{margin:0 0 8px;font-size:clamp(22px,5vw,34px);line-height:1.1}
+.embedded h1 br{display:none}
+.embedded h1 em{display:inline}
+.embedded .stage{height:clamp(155px,calc(100vh - 75px),470px);aspect-ratio:auto;min-height:0}
+.embedded .stage-note{padding-top:7px;flex-wrap:wrap}
+.embedded .control-column{padding:0 0 0 10px;border:0;border-left:1px solid var(--line)}
+.embedded .control-copy{margin:4px 0 10px}
+.embedded .mic-button{min-height:40px}
+.embedded .meter-head,.embedded .sensitivity,.embedded .status,.embedded .credit{margin-top:10px}
+.embedded .meter{height:26px}.embedded .status{padding-top:8px}
+.stage-error a{color:white;text-underline-offset:3px}
+@media(max-width:520px){.embedded main{grid-template-columns:1fr;gap:12px}.embedded .stage{height:auto;aspect-ratio:1.4;min-height:155px}.embedded .control-column{padding:9px 0 0;border-left:0;border-top:1px solid var(--line)}}
+</style>
+<script>if (window.parent !== window) document.documentElement.classList.add("embedded");</script>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar"><a class="brand" href="../index.html">互动实验室 <span>/ SOUND 09</span></a><div class="live-label"><span class="live-dot"></span><span id="topStatus">等待连接</span></div></div>
+  <main>
+    <section class="stage-column" aria-label="3D 舞台">
+      <div class="eyebrow">声音驱动 · 实时互动</div>
+      <h1>你一开口，<br><em>他就起舞。</em></h1>
+      <div class="stage" id="stage">
+        <iframe class="model-frame" id="modelFrame" title="权志龙 3D 模型" allow="autoplay; fullscreen; xr-spatial-tracking"></iframe>
+        <span class="stage-corner">LIVE MODEL / 01</span>
+        <div class="stage-hint" id="stageHint">正在连接 3D 舞台...</div>
+        <div class="stage-error" id="stageError">3D 模型暂时无法载入。请检查网络，或<a href="https://sketchfab.com/3d-models/6106f654ba774aa8a1d12e903ba2a416" target="_blank" rel="noopener noreferrer">查看 Sketchfab 模型</a>。</div>
+      </div>
+      <div class="stage-note"><span>权志龙 · 3D MODEL</span><span>拖动旋转 · 滚动缩放</span></div>
+    </section>
+    <aside class="control-column" aria-label="声音控制">
+      <div class="control-title">让声音成为节拍</div>
+      <p class="control-copy">允许使用麦克风，然后说话、唱歌或拍手。检测到声音时，模型开始跳舞；安静片刻后，舞蹈会暂停。</p>
+      <button class="mic-button" id="micButton" type="button" aria-pressed="false" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        <span id="buttonText">开启麦克风</span>
+      </button>
+      <div class="meter-head"><span>INPUT LEVEL</span><strong id="levelValue">--</strong></div>
+      <div class="meter" id="meter" role="meter" aria-label="麦克风音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div class="sensitivity"><label for="threshold">触发音量 <output id="thresholdValue" for="threshold">42%</output></label><input id="threshold" type="range" min="10" max="85" value="42"><div class="range-ends"><span>更灵敏</span><span>需要更大声</span></div></div>
+      <div class="status" id="status" role="status"><span class="status-mark"></span><span id="statusText">模型载入中</span></div>
+      <p class="credit">3D 模型由 <a href="https://sketchfab.com/ConcreteTuna" target="_blank" rel="noreferrer">ConcreteTuna</a> 创作，采用 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> 许可。</p>
+    </aside>
+  </main>
+  <footer><span>MIC INPUT STAYS IN YOUR BROWSER</span><span>USE HTTPS OR LOCALHOST</span></footer>
+</div>
+<script>
+(() => {
+  const modelUid = '6106f654ba774aa8a1d12e903ba2a416';
+  const frame = document.getElementById('modelFrame');
+  const stage = document.getElementById('stage');
+  const button = document.getElementById('micButton');
+  const buttonText = document.getElementById('buttonText');
+  const status = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const topStatus = document.getElementById('topStatus');
+  const thresholdInput = document.getElementById('threshold');
+  const thresholdValue = document.getElementById('thresholdValue');
+  const meter = document.getElementById('meter');
+  const levelValue = document.getElementById('levelValue');
+  const bars = Array.from({length: 28}, () => {
+    const bar = document.createElement('i');
+    meter.appendChild(bar);
+    return bar;
+  });
+
+  let api;
+  let modelTimer;
+  let animationReady = false;
+  let leaving = false;
+  let stream;
+  let audioContext;
+  let analyser;
+  let samples;
+  let frameRequest;
+  let wantsDance = false;
+  let isDancing = false;
+  let playbackPending = false;
+  let lastSoundAt = -Infinity;
+  let meterLevel = 0;
+
+  function setStatus(message, active = false) {
+    statusText.textContent = message;
+    status.classList.toggle('active', active);
+    topStatus.textContent = active ? '正在跳舞' : message;
+  }
+
+  function callViewer(method, ...args) {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`${method} timed out`)), 5000);
+      api[method](...args, (error, result) => {
+        clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve(result);
+      });
+    });
+  }
+
+  async function syncPlayback() {
+    if (!animationReady || playbackPending || wantsDance === isDancing) return;
+    playbackPending = true;
+    try {
+      while (wantsDance !== isDancing) {
+        const play = wantsDance;
+        await callViewer(play ? 'play' : 'pause');
+        isDancing = play;
+      }
+      if (!leaving) {
+        if (isDancing) setStatus('检测到声音，模型正在起舞', true);
+        else if (stream) setStatus('正在监听，等你说话或拍手');
+        else setStatus('模型已就绪，开启麦克风开始');
+      }
+    } catch (error) {
+      failModel('3D 动画控制失去连接，请重新打开作品');
+      console.warn('Sketchfab playback failed:', error);
+    } finally {
+      playbackPending = false;
+    }
+  }
+
+  function drawLevel(now) {
+    if (!analyser) return;
+    analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) sum += sample * sample;
+    const rms = Math.sqrt(sum / samples.length);
+    const decibels = 20 * Math.log10(Math.max(rms, 0.00001));
+    // Use the same percentage for the meter and the trigger, with a quick visual release.
+    const level = Math.round(Math.max(0, Math.min(100, (decibels + 65) * 100 / 45)));
+    meterLevel = Math.max(level, meterLevel * 0.85);
+    const percent = Math.round(meterLevel);
+    const activeBars = Math.round(percent * bars.length / 100);
+    levelValue.textContent = `${String(percent).padStart(2, '0')}%`;
+    meter.setAttribute('aria-valuenow', String(percent));
+    bars.forEach((bar, index) => {
+      bar.classList.toggle('on', index < activeBars && index < bars.length * 0.78);
+      bar.classList.toggle('hot', index < activeBars && index >= bars.length * 0.78);
+    });
+
+    const threshold = Number(thresholdInput.value);
+    if (level >= threshold - (wantsDance ? 5 : 0)) lastSoundAt = now;
+    const shouldDance = now - lastSoundAt < 780;
+    if (shouldDance !== wantsDance) {
+      wantsDance = shouldDance;
+      void syncPlayback();
+    }
+    frameRequest = requestAnimationFrame(drawLevel);
+  }
+
+  function failModel(message) {
+    clearTimeout(modelTimer);
+    animationReady = false;
+    stopMicrophone();
+    button.disabled = true;
+    stage.classList.add('failed');
+    setStatus(message);
+  }
+
+  async function onViewerReady(viewerApi) {
+    clearTimeout(modelTimer);
+    api = viewerApi;
+    try {
+      const animations = await callViewer('getAnimations');
+      if (!animations?.length) {
+        failModel('模型没有可播放的动画');
+        return;
+      }
+      await callViewer('setCurrentAnimationByUID', animations[0][0]);
+      await callViewer('setCycleMode', 'loopOne');
+      await callViewer('pause');
+      await callViewer('seekTo', 0);
+      stage.classList.remove('failed');
+      stage.classList.add('ready');
+      animationReady = true;
+      button.disabled = false;
+      setStatus('模型已就绪，开启麦克风开始');
+    } catch (error) {
+      failModel('模型动画初始化失败，请重新打开作品');
+      console.warn('Sketchfab animation setup failed:', error);
+    }
+  }
+
+  function loadModel() {
+    if (!window.Sketchfab) {
+      failModel('3D 播放器加载失败');
+      return;
+    }
+    modelTimer = setTimeout(() => {
+      failModel('模型连接超时');
+    }, 18000);
+    const client = new Sketchfab(frame);
+    client.init(modelUid, {
+      autostart: 1,
+      preload: 1,
+      animation_autoplay: 0,
+      ui_controls: 0,
+      ui_infos: 0,
+      ui_stop: 0,
+      ui_hint: 0,
+      ui_theme: 'dark',
+      transparent: 1,
+      ui_watermark: 1,
+      ui_watermark_link: 1,
+      success: (viewerApi) => {
+        viewerApi.addEventListener('viewerready', () => onViewerReady(viewerApi));
+        viewerApi.start();
+      },
+      error: () => {
+        failModel('3D 模型载入失败');
+      }
+    });
+  }
+
+  async function startMicrophone() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus('请使用 HTTPS 或 localhost 开启麦克风');
+      return;
+    }
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if (policy?.allowsFeature?.('microphone') === false) {
+      setStatus('这个窗口无法开启麦克风，请用「独立打开」在浏览器中体验');
+      return;
+    }
+    button.disabled = true;
+    setStatus('等待麦克风授权');
+    let context;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      // Start the audio engine while the button click still grants user activation.
+      context = audioContext = new Audio();
+      const resumed = context.resume().then(() => true, () => false);
+      const input = await navigator.mediaDevices.getUserMedia({
+        audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false},
+        video: false
+      });
+      if (leaving || audioContext !== context) {
+        for (const track of input.getTracks()) track.stop();
+        return;
+      }
+      stream = input;
+      const running = await resumed;
+      if (leaving || audioContext !== context) return;
+      if (!running || context.state !== 'running') throw new Error('Audio input is suspended');
+      analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      samples = new Float32Array(analyser.fftSize);
+      context.createMediaStreamSource(stream).connect(analyser);
+      for (const track of stream.getAudioTracks()) {
+        track.addEventListener('ended', () => {
+          if (stream !== input) return;
+          stopMicrophone();
+          setStatus('麦克风已断开，请重新开启');
+        });
+      }
+      button.setAttribute('aria-pressed', 'true');
+      buttonText.textContent = '关闭麦克风';
+      setStatus('正在监听，等你说话或拍手');
+      frameRequest = requestAnimationFrame(drawLevel);
+    } catch (error) {
+      if (leaving || (context && audioContext !== context)) return;
+      releaseAudio();
+      const message = error.name === 'NotAllowedError' ? '请在浏览器的站点权限中允许麦克风' : '无法连接麦克风，请检查设备后重试';
+      setStatus(message);
+    } finally {
+      if (!leaving) button.disabled = !animationReady;
+    }
+  }
+
+  function releaseAudio() {
+    cancelAnimationFrame(frameRequest);
+    stream?.getTracks().forEach(track => track.stop());
+    stream = undefined;
+    analyser = undefined;
+    if (audioContext && audioContext.state !== "closed") audioContext.close().catch(() => {});
+    audioContext = undefined;
+    lastSoundAt = -Infinity;
+    meterLevel = 0;
+  }
+
+  function stopMicrophone() {
+    releaseAudio();
+    wantsDance = false;
+    void syncPlayback();
+    levelValue.textContent = '--';
+    meter.setAttribute('aria-valuenow', '0');
+    bars.forEach((bar) => bar.classList.remove('on', 'hot'));
+    button.setAttribute('aria-pressed', 'false');
+    buttonText.textContent = '开启麦克风';
+    if (animationReady && !leaving && !isDancing) setStatus('模型已就绪，开启麦克风开始');
+  }
+
+  button.addEventListener('click', () => {
+    if (stream) stopMicrophone();
+    else startMicrophone();
+  });
+  thresholdInput.addEventListener('input', () => {
+    thresholdValue.value = `${thresholdInput.value}%`;
+    thresholdValue.textContent = `${thresholdInput.value}%`;
+  });
+  window.addEventListener('pagehide', () => {
+    leaving = true;
+    stopMicrophone();
+  });
+  window.addEventListener('pageshow', () => {
+    leaving = false;
+    button.disabled = !animationReady;
+  });
+  loadModel();
+})();
+</script>
+</body>
+</html>

@@ -14,44 +14,58 @@ const stacked = window.matchMedia('(orientation: portrait)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const areas = [
   {id: 'about', title: '关于我', file: '关于我.txt', type: 'file', keywords: '自我介绍 个人简介'},
-  {id: 'projects', title: '项目', file: '项目实践', type: 'folder', keywords: '作品 案例 艺文教育 演艺运营'},
+  {id: 'projects', title: '作品集', file: '作品集', type: 'folder', keywords: '作品 项目 互动'},
   {id: 'experience', title: '经历', file: '经历.log', type: 'work', keywords: '实习 教育 时间线 香港岭南大学 邓迪大学 华南农业大学'},
   {id: 'resume', title: '简历', file: '简历.txt', type: 'resume', keywords: '打印 下载 PDF CV'},
   {id: 'contact', title: '联系', file: '联系我', type: 'mail', keywords: '邮箱 email 电话 合作'}
 ];
 const details = profile.projects.map(project => ({
   id: 'project-' + project.id, type: 'folder', title: project.name, file: project.name,
-  project, keywords: [project.category, project.organization, project.description, ...project.tags].join(' ')
+  project, keywords: [project.category, project.description, ...project.tags].join(' ')
 }));
 const catalog = new Map([...areas, ...details].map(item => [item.id, item]));
 const windows = new Map();
 const icon = type => `<i class="file-icon ${type}" aria-hidden="true"></i>`;
-const tags = skills => `<div class="tags">${skills.map(skill => `<span class="tag">${escape(skill)}</span>`).join('')}</div>`;
 const viewHeader = (title, description) => `<header class="view-header"><h2>${escape(title)}</h2>${description ? `<p>${escape(description)}</p>` : ''}</header>`;
+const inlineDance = $('#inline-sound-dance');
+const dancePage = inlineDance?.dataset.playerUrl ?? 'works/sound-dance.html';
 
 let active;
 let zIndex = 1;
 let reading = false;
 let taskState = '';
-let filter = '全部';
 let toastTimer;
+
+function resumeDownloads() {
+  return `<div class="resume-downloads" role="group" aria-label="下载简历 PDF">
+    <a class="button" href="assets/resume-zh.pdf" download="姚斐瑜-简历-中文版.pdf" aria-label="下载中文版简历 PDF">中文 PDF</a>
+    <a class="button" href="assets/resume-en.pdf" download="Yao-Feiyu-CV-English.pdf" aria-label="Download English CV PDF" lang="en">English PDF</a>
+  </div>`;
+}
 
 function aboutView() {
   return `
     <div class="about-main">
-      <div>
+      <div class="about-copy">
         <span class="eyebrow">个人简介 · ${escape(profile.romanized)}</span>
         <h1>你好，我是<span class="name">${escape(profile.name)}。</span></h1>
         <p class="role">${escape(profile.role)}</p>
-        <p class="intro">${escape(profile.intro)}</p>
+        <div class="intro">
+          <p>${escape(profile.intro)}</p>
+          <p>${escape(profile.careerFocus)}</p>
+        </div>
       </div>
-      <figure class="postcard" aria-label="像素风日落插画">
-        <canvas id="postcard" width="144" height="120" aria-hidden="true"></canvas>
+      <figure class="about-portrait">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="assets/portrait-still.webp">
+          <img src="assets/portrait-motion.webp" width="307" height="512" alt="姚斐瑜的全身肖像" decoding="async">
+        </picture>
       </figure>
     </div>
     <div class="about-footer">
-      <button type="button" class="button primary" data-open="projects">浏览项目</button>
+      <button type="button" class="button primary" data-open="projects">浏览作品集</button>
       <button type="button" class="button" data-open="resume">查看简历</button>
+      ${resumeDownloads()}
     </div>`;
 }
 
@@ -77,36 +91,29 @@ function phoneLink(phone) {
 }
 
 function projectList() {
-  return details.filter(item => filter === '全部' || item.project.category === filter).map(({id, project}) => `
-    <button class="project-card" type="button" data-open="${escape(id)}" data-project="${escape(project.id)}">
+  return details.map(({id, project}) => `
+    <button class="project-card" type="button" data-open="${escape(id)}">
       <span class="project-mark" aria-hidden="true">${escape(project.mark)}</span>
       <span><strong>${escape(project.name)}</strong><small>${escape(project.description)}</small></span>
-      <span class="project-year">${escape(project.year)}</span>
+      <span class="project-status">可体验</span>
     </button>`).join('');
 }
 
-function projectView(project) {
-  return `<article class="project-detail">
-    <span class="project-mark" aria-hidden="true">${escape(project.mark)}</span>
-    ${viewHeader(project.name, [project.category, project.year, project.organization].join(' · '))}
-    ${tags(project.tags)}
-    <section><h3>项目背景</h3><p class="body-text">${escape(project.context)}</p></section>
-    <section><h3>我的做法</h3><p class="body-text">${escape(project.approach)}</p></section>
-    <section><h3>成果</h3><p class="body-text">${escape(project.result)}</p></section>
-    <button type="button" class="button" data-open="projects">返回项目列表</button>
-  </article>`;
+function projectView() {
+  return `<div class="work-toolbar">
+    <p>开启麦克风，用声音让 3D 小人起舞。</p>
+    <a class="button" href="${escape(dancePage)}" target="_blank" rel="noopener">独立打开</a>
+  </div>
+  <iframe class="work-frame" title="声音起舞 · 3D 互动作品" allow="microphone; fullscreen"></iframe>`;
 }
 
 function buildContent(item) {
-  const categories = ['全部', ...new Set(profile.projects.map(project => project.category))];
   switch (item.id) {
     case 'about':
       return aboutView();
     case 'projects':
-      return `${viewHeader('项目实践', '演艺活动、年轻社群推广与美育课程共创')}
-        <div class="filter-row" id="filters" aria-label="按类别筛选">${categories.map(category => `
-          <button type="button" class="filter" data-filter="${escape(category)}" aria-pressed="${category === filter}">${escape(category)}</button>`).join('')}</div>
-        <div class="project-list" id="projects-list">${projectList()}</div>`;
+      return `${viewHeader('作品集')}
+        <div class="project-list">${projectList()}</div>`;
     case 'experience':
       return `${viewHeader('教育与实习经历')}${experienceSections()}`;
     case 'contact':
@@ -122,7 +129,10 @@ function buildContent(item) {
     case 'resume':
       return `<article class="resume-body">
         ${viewHeader(profile.name + ' · 个人简历', profile.role)}
-        <div class="resume-actions"><button type="button" class="button primary" data-action="print">打印 / 保存 PDF</button></div>
+        <div class="resume-actions">
+          ${resumeDownloads()}
+          <button type="button" class="button" data-action="print">打印 / 保存 PDF</button>
+        </div>
         <ul class="resume-contact">
           <li>${escape(profile.location)}</li>
           <li><a href="mailto:${escape(profile.email)}">${escape(profile.email)}</a></li>
@@ -135,7 +145,7 @@ function buildContent(item) {
         <section><h3>兴趣</h3><p class="body-text">${escape(profile.interests)}</p></section>
       </article>`;
     default:
-      return projectView(item.project);
+      return projectView();
   }
 }
 
@@ -165,10 +175,23 @@ function createWindow(item) {
   return entry;
 }
 
+function syncWorkFrame(entry) {
+  const frame = entry.element.querySelector('.work-frame');
+  const loaded = frame.hasAttribute('src') || frame.hasAttribute('srcdoc');
+  if (entry.element.hidden && loaded) {
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('src');
+  } else if (!entry.element.hidden && !loaded) {
+    if (inlineDance) frame.srcdoc = JSON.parse(inlineDance.textContent);
+    else frame.src = dancePage;
+  }
+}
+
 function render() {
   for (const [id, entry] of windows) {
     entry.element.hidden = reading ? Boolean(entry.item.project && !entry.open) : !entry.open || entry.minimized;
     entry.element.classList.toggle('is-active', id === active);
+    if (entry.item.project?.interactive) syncWorkFrame(entry);
   }
   for (const button of document.querySelectorAll('.desktop-shortcuts [data-open]')) {
     button.classList.toggle('active', button.dataset.open === active);
@@ -305,8 +328,8 @@ function renderSearch() {
   const query = searchInput.value.trim().toLowerCase();
   const matches = [...catalog.values()].filter(item => [item.title, item.file, item.keywords].join(' ').toLowerCase().includes(query));
   $('#search-results').innerHTML = matches.length ?
-    matches.map(item => `<button type="button" data-open="${escape(item.id)}">${icon(item.type)}<span>${escape(item.title)}</span><small>${item.project ? '项目' : '栏目'}</small></button>`).join('') :
-    '<p role="status">没有找到匹配的栏目或项目。</p>';
+    matches.map(item => `<button type="button" data-open="${escape(item.id)}">${icon(item.type)}<span>${escape(item.title)}</span><small>${item.project ? '作品' : '栏目'}</small></button>`).join('') :
+    '<p role="status">没有找到匹配的栏目或作品。</p>';
 }
 
 function positionStartMenu() {
@@ -364,40 +387,8 @@ function updateClock() {
   clock.title = new Intl.DateTimeFormat('zh-CN', {dateStyle: 'full'}).format(now);
 }
 
-function drawPostcard() {
-  const canvas = $('#postcard');
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const {width, height} = canvas;
-  const sky = ['#182963', '#244383', '#35599b', '#5375aa', '#7b93b7', '#bca6a9', '#e2ad94'];
-  const sea = ['#527db1', '#3a67a0', '#315888', '#244771', '#20365c'];
-  const noise = (x, y) => ((x * 7347 + y * 9157 + x * y * 137) % 107) / 107;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const grain = noise(x, y);
-      const ridge = 69 + Math.sin(x / 8.5) * 8 + Math.sin(x / 19) * 20;
-      const shore = 125 - x * .53 + Math.sin(x / 8) * 4;
-      let color;
-      if (y < 65) {
-        color = sky[Math.floor(y / 10)];
-        if ((x - 92) ** 2 + (y - 44) ** 2 < 17 ** 2) color = y > 52 ? '#f6c47f' : '#ffd48e';
-        if (x < 64 && y > ridge) color = '#244960';
-        if (grain > .95 && y < 37) color = '#8097bf';
-      } else {
-        color = sea[Math.min(4, Math.floor((y - 65) / 10))];
-        if (grain > .81 && (x + Math.floor(y / 2)) % 9 < 4) color = '#86a4c0';
-        if (Math.abs(x - 92) < 4 + (y - 65) * .33 && y % 4 === 1 && grain > .33) color = '#c9a36e';
-      }
-      if (y > shore && x < 72) color = grain > .9 ? '#638980' : y - shore > 12 ? '#263d55' : '#466679';
-      context.fillStyle = color;
-      context.fillRect(x, y, 1, 1);
-    }
-  }
-}
-
 $('#shortcuts').innerHTML = areas.map(item => `<button type="button" class="shortcut" data-open="${item.id}">${icon(item.type)}<span class="shortcut-label">${item.title}</span></button>`).join('');
 areas.forEach(createWindow);
-drawPostcard();
 enableDrag();
 updateClock();
 setInterval(updateClock, 15000);
@@ -434,11 +425,6 @@ document.addEventListener('click', event => {
     else for (const entry of windows.values()) if (entry.open) entry.minimized = false;
     active = frontmost()?.item.id;
     render();
-  }
-  if (button.hasAttribute('data-filter')) {
-    filter = button.dataset.filter;
-    document.querySelectorAll('#filters button').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.filter === filter)));
-    $('#projects-list').innerHTML = projectList();
   }
   if (action === 'search') showSearch(button.classList.contains('start'));
   if (action === 'copy') void copyEmail();

@@ -1,6 +1,43 @@
 const soundPreference = 'personal-desk-click-sound';
 const bootDuration = 2350;
 
+function configureScreenOptics(computer) {
+  const screen = computer.querySelector('.screen');
+  const map = document.querySelector('#crt-bend-map');
+  const displacement = document.querySelector('#crt-bend-size');
+  const canvas = document.createElement('canvas');
+  const size = 96;
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+
+  const field = context.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    const vertical = 2 * y / (size - 1) - 1;
+    for (let x = 0; x < size; x++) {
+      const horizontal = 2 * x / (size - 1) - 1;
+      const offset = (y * size + x) * 4;
+      // Move the corners inward more than the center of each edge.
+      field.data[offset] = 128 + 117 * horizontal * (.18 + .82 * vertical ** 2);
+      field.data[offset + 1] = 128 + 117 * vertical * (.16 + .84 * horizontal ** 2);
+      field.data[offset + 2] = 128;
+      field.data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(field, 0, 0);
+  map.setAttribute('href', canvas.toDataURL('image/png'));
+
+  function resizeOptics() {
+    const strength = Math.min(screen.clientWidth * .034, screen.clientHeight * .072, 40);
+    displacement.setAttribute('scale', String(Math.round(strength)));
+  }
+
+  resizeOptics();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(resizeOptics).observe(screen);
+  else window.addEventListener('resize', resizeOptics);
+  computer.classList.add('has-crt-optics');
+}
+
 function makeClickBuffer(context) {
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.ceil(rate * .065), rate);
@@ -25,6 +62,8 @@ export function initializeMonitor() {
   const computer = document.querySelector('#computer');
   const screenUI = document.querySelector('#screen-ui');
   const bootScreen = document.querySelector('#boot-screen');
+  const bootAudio = document.querySelector('#boot-audio');
+  const bootWithSound = document.querySelector('#boot-with-sound');
   const skip = document.querySelector('#boot-skip');
   const power = document.querySelector('#power-button');
   const sound = document.querySelector('#sound-button');
@@ -36,15 +75,17 @@ export function initializeMonitor() {
   let clickBuffer;
   let bootTimer;
 
+  configureScreenOptics(computer);
   try { soundEnabled = localStorage.getItem(soundPreference) !== 'false'; } catch { /* optional preference */ }
 
   function displaySoundState() {
     sound.setAttribute('aria-pressed', String(soundEnabled));
-    sound.title = soundEnabled ? '关闭点击音效' : '开启点击音效';
+    sound.title = soundEnabled ? '关闭音效' : '开启音效';
   }
 
   function playClickSound(event) {
     if (!soundEnabled || !Audio || event.button !== 0 || sound.contains(event.target)) return;
+    if (power.contains(event.target) || bootScreen.contains(event.target)) return;
     if (!computer.contains(event.target) && !menu.contains(event.target)) return;
     try {
       audioContext ??= new Audio();
@@ -62,25 +103,46 @@ export function initializeMonitor() {
     } catch { /* sound is optional when the audio device is unavailable */ }
   }
 
-  function finishBoot() {
+  function stopBootAudio() {
+    bootAudio.pause();
+    bootAudio.currentTime = 0;
+  }
+
+  function finishBoot(restoreFocus = true) {
     if (bootScreen.hidden) return;
     clearTimeout(bootTimer);
-    const restoreFocus = bootScreen.contains(document.activeElement);
+    stopBootAudio();
+    const focusWasInBoot = bootScreen.contains(document.activeElement);
     bootScreen.hidden = true;
     screenUI.inert = false;
     computer.classList.remove('is-booting');
-    if (restoreFocus) screenUI.querySelector('.start').focus({preventScroll: true});
+    if (restoreFocus && focusWasInBoot) screenUI.querySelector('.start').focus({preventScroll: true});
   }
 
   function startBoot() {
     if (!bootScreen.hidden) return;
     if (menu.open) menu.close();
-    const duration = reduced.matches ? 520 : bootDuration;
+    const duration = reduced.matches && !soundEnabled ? 520 : bootDuration;
     bootScreen.style.setProperty('--boot-time', duration + 'ms');
     screenUI.inert = true;
+    bootWithSound.hidden = true;
     bootScreen.hidden = false;
     computer.classList.add('is-booting');
     bootTimer = setTimeout(finishBoot, duration);
+    if (soundEnabled) {
+      bootAudio.play().catch(error => {
+        if (error.name === 'NotAllowedError' && !bootScreen.hidden && soundEnabled) bootWithSound.hidden = false;
+      });
+    }
+  }
+
+  function replayBoot() {
+    if (!bootScreen.hidden) {
+      finishBoot(false);
+      // Apply the hidden state before showing the screen to restart its CSS animations.
+      void bootScreen.offsetWidth;
+    }
+    startBoot();
   }
 
   displaySoundState();
@@ -89,9 +151,17 @@ export function initializeMonitor() {
     soundEnabled = !soundEnabled;
     displaySoundState();
     try { localStorage.setItem(soundPreference, String(soundEnabled)); } catch { /* optional preference */ }
+    if (!soundEnabled) {
+      stopBootAudio();
+      bootWithSound.hidden = true;
+    } else if (!bootScreen.hidden) {
+      replayBoot();
+    }
   });
-  power.addEventListener('click', startBoot);
-  skip.addEventListener('click', finishBoot);
+  power.addEventListener('click', replayBoot);
+  bootWithSound.addEventListener('click', replayBoot);
+  skip.addEventListener('click', () => finishBoot());
+  window.addEventListener('pagehide', stopBootAudio);
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !bootScreen.hidden) {
       event.preventDefault();
